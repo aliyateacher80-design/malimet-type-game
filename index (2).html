@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <title>RoboBala: Space Data Master</title>
+    <style>
+        /* Анимациялық фон (Қараңғы ғарыш және қозғалатын жұлдыздар) */
+        body {
+            margin: 0;
+            padding: 0;
+            background: radial-gradient(ellipse at bottom, #1B2735 0%, #090A0F 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', sans-serif;
+            overflow: hidden;
+            color: white;
+        }
+
+        /* Жұлдыздар анимациясы */
+        .stars {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: url('https://www.transparenttextures.com/patterns/stardust.png');
+            animation: move-stars 50s linear infinite;
+            z-index: -1;
+        }
+
+        @keyframes move-stars {
+            from { background-position: 0 0; }
+            to { background-position: 1000px 1000px; }
+        }
+
+        .card {
+            background: rgba(22, 33, 62, 0.9);
+            padding: 30px;
+            border-radius: 20px;
+            width: 450px;
+            text-align: center;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.3);
+            border: 1px solid rgba(78, 204, 163, 0.5);
+            backdrop-filter: blur(10px);
+        }
+
+        input { padding: 12px; width: 80%; margin: 15px 0; border-radius: 8px; border: none; font-size: 16px; }
+        
+        button {
+            background: #4ecca3;
+            color: #1a1a2e;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 16px;
+            transition: 0.3s;
+        }
+
+        button:hover { transform: scale(1.05); box-shadow: 0 0 15px #4ecca3; }
+
+        #certificate {
+            display: none;
+            background: white;
+            color: #1a1a2e;
+            padding: 25px;
+            border: 8px double #ffd700;
+            border-radius: 15px;
+            animation: appear 1s ease-out;
+        }
+
+        @keyframes appear { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="stars"></div>
+
+<audio id="bgMusic" loop>
+    <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-10.mp3" type="audio/mpeg">
+</audio>
+
+<div class="card" id="main-card">
+    <div id="start-screen">
+        <h1 style="color: #4ecca3;">🤖 RoboBala AI</h1>
+        <p>Мәліметтер типі: Ғарыштық Миссия</p>
+        <input type="text" id="playerName" placeholder="Есіміңізді жазыңыз...">
+        <br>
+        <button onclick="startGame()">МИССИЯНЫ БАСТАУ</button>
+        <p style="font-size: 12px; margin-top: 10px; opacity: 0.7;">(Бастауды басқанда музыка қосылады)</p>
+    </div>
+
+    <div id="game-screen" style="display:none;">
+        <h3 id="q-text" style="font-size: 22px;"></h3>
+        <p id="hint" style="color: #95a5a6; font-size: 14px;"></p>
+        <input type="text" id="userAnswer" placeholder="int, str, list т.б.">
+        <br>
+        <button onclick="nextStep()">ЖАУАП БЕРУ</button>
+        <p id="msg" style="height: 20px; font-weight: bold;"></p>
+    </div>
+
+    <div id="certificate">
+        <h2 style="margin: 0;">🏆 СЕРТИФИКАТ</h2>
+        <hr>
+        <p>Осы құжат мәліметтер типін үздік меңгергені үшін</p>
+        <h2 id="final-name" style="color: #b8860b;"></h2>
+        <p>иесіне беріледі. Нәтиже: <b id="final-score"></b>/70</p>
+        <button onclick="location.reload()" style="background: #1a1a2e; color: white;">ҚАЙТАЛАУ</button>
+    </div>
+</div>
+
+<script>
+    let current = 0;
+    let score = 0;
+    const questions = [
+        {q: "45 түрі қандай?", a: "int", h: "Бүтін сан"},
+        {q: "12.5 түрі қандай?", a: "float", h: "Нақты (бөлшек) сан"},
+        {q: "'Python' түрі қандай?", a: "str", h: "Мәтіндік жол"},
+        {q: "False түрі қандай?", a: "bool", h: "Логикалық мән"},
+        {q: "['A', 'B'] түрі қандай?", a: "list", h: "Төртбұрышты жақшадағы тізім"},
+        {q: "(1, 5) түрі қандай?", a: "tuple", h: "Өзгермейтін кортеж"},
+        {q: "{'id': 1} түрі қандай?", a: "dict", h: "Сөздік (кілт пен мән)"}
+    ];
+
+    function startGame() {
+        let n = document.getElementById('playerName').value;
+        if(n == "") { alert("Атыңызды жазыңыз!"); return; }
+        
+        // Музыканы іске қосу
+        document.getElementById('bgMusic').play();
+        
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('game-screen').style.display = 'block';
+        updateQ();
+    }
+
+    function updateQ() {
+        document.getElementById('q-text').innerText = questions[current].q;
+        document.getElementById('hint').innerText = "Көмек: " + questions[current].h;
+        document.getElementById('userAnswer').value = "";
+        document.getElementById('msg').innerText = "";
+    }
+
+    function nextStep() {
+        let ans = document.getElementById('userAnswer').value.toLowerCase().trim();
+        let feedback = document.getElementById('msg');
+        
+        if(ans == questions[current].a) {
+            score += 10;
+            feedback.innerText = "✅ Дұрыс!";
+            feedback.style.color = "#4ecca3";
+        } else {
+            feedback.innerText = "❌ Қате. Дұрысы: " + questions[current].a;
+            feedback.style.color = "#ff4d4d";
+        }
+        
+        setTimeout(() => {
+            current++;
+            if(current < questions.length) {
+                updateQ();
+            } else {
+                showFinal();
+            }
+        }, 1200);
+    }
+
+    function showFinal() {
+        document.getElementById('game-screen').style.display = 'none';
+        document.getElementById('certificate').style.display = 'block';
+        document.getElementById('final-name').innerText = document.getElementById('playerName').value;
+        document.getElementById('final-score').innerText = score;
+    }
+</script>
+</body>
+</html>
